@@ -96,7 +96,8 @@ endif()
 file(GLOB PORT_TRANSLATIONS CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/resources/translations/*.txt)
 file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/translations.list CONTENT "${PORT_TRANSLATIONS}")
 set_source_files_properties(src/languages.cpp PROPERTIES OBJECT_DEPENDS "${PORT_TRANSLATIONS};${CMAKE_BINARY_DIR}/translations.list")
-set_source_files_properties(src/glyph_paint.cpp PROPERTIES OBJECT_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/resources/glyphs/big_font.txt)
+set_source_files_properties(src/glyph_paint.cpp PROPERTIES OBJECT_DEPENDS
+    "${CMAKE_CURRENT_LIST_DIR}/resources/glyphs/big_font.txt;${CMAKE_CURRENT_LIST_DIR}/resources/glyphs/ko.bin")
 # The port's menu texts in each language (<code>_ui.txt) checked against the buffers they go through: the build fails
 # where one would be cut or would format other arguments than the English text (tools/ui_translations.py check).
 find_package(Python3 COMPONENTS Interpreter QUIET)
@@ -107,6 +108,10 @@ if(Python3_Interpreter_FOUND)
         DEPENDS ${CMAKE_CURRENT_LIST_DIR}/tools/ui_translations.py ${PORT_TRANSLATIONS}
             ${CMAKE_CURRENT_LIST_DIR}/src/settings.cpp ${CMAKE_CURRENT_LIST_DIR}/src/touch_controls.cpp)
     add_custom_target(ui_translations_check ALL DEPENDS ${CMAKE_BINARY_DIR}/ui_translations.ok)
+    if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/resources/translations/ko.txt")
+        add_test(NAME korean_localization COMMAND Python3::Interpreter -B ${CMAKE_CURRENT_LIST_DIR}/tools/check_korean.py)
+        set_tests_properties(korean_localization PROPERTIES LABELS "localization")
+    endif()
 endif()
 
 if(WIN32 AND GTA2_PORT_DIRECTX)

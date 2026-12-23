@@ -73,6 +73,15 @@ const unsigned char kTurkish[] = {
 #define PORT_TURKISH NULL, 0
 #endif
 
+#if __has_embed("../resources/translations/ko.txt")
+const unsigned char kKorean[] = {
+#embed "../resources/translations/ko.txt"
+};
+#define PORT_KOREAN kKorean, sizeof(kKorean)
+#else
+#define PORT_KOREAN NULL, 0
+#endif
+
 // The port's own menu texts and key names of each language: <code>_ui.txt, in the same format.
 #if __has_embed("../resources/translations/pl_ui.txt")
 const unsigned char kPolishUi[] = {
@@ -131,6 +140,15 @@ const unsigned char kTurkishUi[] = {
 #define PORT_TURKISH_UI NULL, 0
 #endif
 
+#if __has_embed("../resources/translations/ko_ui.txt")
+const unsigned char kKoreanUi[] = {
+#embed "../resources/translations/ko_ui.txt"
+};
+#define PORT_KOREAN_UI kKoreanUi, sizeof(kKoreanUi)
+#else
+#define PORT_KOREAN_UI NULL, 0
+#endif
+
 struct BuiltIn
 {
     const unsigned char* mpData;
@@ -140,10 +158,10 @@ struct BuiltIn
 };
 const BuiltIn kBuiltIn[] = {{PORT_POLISH, PORT_POLISH_UI}, {PORT_BRAZILIAN, PORT_BRAZILIAN_UI}, {PORT_PORTUGUESE, PORT_PORTUGUESE_UI},
                             {PORT_DUTCH, PORT_DUTCH_UI}, {PORT_RUSSIAN, PORT_RUSSIAN_UI}, {PORT_UKRAINIAN, PORT_UKRAINIAN_UI},
-                            {PORT_TURKISH, PORT_TURKISH_UI}};
+                            {PORT_TURKISH, PORT_TURKISH_UI}, {PORT_KOREAN, PORT_KOREAN_UI}};
 
 std::map<const TextTable*, std::vector<wchar_t>> sTexts;
-std::map<const TextTable*, bool> sTurkish;
+std::map<const TextTable*, const Language*> sTableLanguages;
 // Keys data\e.gxt lacks (the port's own texts): their text's start in sTexts.
 std::map<const TextTable*, std::map<std::string, size_t>> sOwnKeys;
 u32 sGeneration;
@@ -253,8 +271,11 @@ const Language kLanguages[] = {{"pl", "POLSKI"},
                                {"nl", "NEDERLANDS"},
                                {"ru", "\xD0\xA0\xD0\xA3\xD0\xA1\xD0\xA1\xD0\x9A\xD0\x98\xD0\x99"},
                                {"uk", "\xD0\xA3\xD0\x9A\xD0\xA0\xD0\x90\xD0\x87\xD0\x9D\xD0\xA1\xD0\xAC\xD0\x9A\xD0\x90"},
-                               {"tr", "T\xC3\x9CRK\xC3\x87" "E"}};
+                               {"tr", "T\xC3\x9CRK\xC3\x87" "E"},
+                               {"ko", "한국어"}};
 const s32 kLanguageCount = sizeof(kLanguages) / sizeof(kLanguages[0]);
+
+static_assert(sizeof(kBuiltIn) / sizeof(kBuiltIn[0]) == kLanguageCount, "Missing translation resource entry");
 
 bool Available(const char* pCode)
 {
@@ -321,7 +342,7 @@ void Apply(TextTable* pTable)
     // Each entry's key and its text's start in the buffer, the buffer filled first: it does not move after.
     std::vector<std::pair<std::string, size_t>> entries;
     std::vector<wchar_t>& buffer = sTexts[pTable];
-    sTurkish[pTable] = strcmp(pLanguage->mCode, "tr") == 0;
+    sTableLanguages[pTable] = pLanguage;
     std::string key, body;
     bool inEntry = false;
     const auto finish = [&]()
@@ -395,7 +416,7 @@ void Apply(TextTable* pTable)
 void Free(const TextTable* pTable)
 {
     sTexts.erase(pTable);
-    sTurkish.erase(pTable);
+    sTableLanguages.erase(pTable);
     sOwnKeys.erase(pTable);
     sGeneration++;
 }
@@ -418,8 +439,14 @@ u32 Generation()
 
 bool Turkish(const TextTable* pTable)
 {
-    const auto it = sTurkish.find(pTable);
-    return it != sTurkish.end() && it->second;
+    const auto it = sTableLanguages.find(pTable);
+    return it != sTableLanguages.end() && strcmp(it->second->mCode, "tr") == 0;
+}
+
+bool Korean(const TextTable* pTable)
+{
+    const auto it = sTableLanguages.find(pTable);
+    return it != sTableLanguages.end() && strcmp(it->second->mCode, "ko") == 0;
 }
 
 bool Translated(const TextTable* pTable)

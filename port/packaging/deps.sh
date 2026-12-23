@@ -139,6 +139,7 @@ cp "$B/zlib-1.3.2/LICENSE" "$P/licenses/zlib.txt"
 cat "$B/xz-5.8.4/COPYING" "$B/xz-5.8.4/COPYING.0BSD" > "$P/licenses/xz.txt"
 cp "$PORT/3rdParty/libbink/LICENSE" "$P/licenses/libbink.txt"
 cp "$PORT/LICENSE" "$P/licenses/reG2.txt"
+cp "$PORT/resources/glyphs/ko-LICENSE.txt" "$P/licenses/ko-LICENSE.txt"
 cp "$PORT/NOTICE" "$P/licenses/reG2-NOTICE.txt"
 cp "$B/SDL3-3.4.18/LICENSE.txt" "$P/licenses/SDL3.txt"
 # ANGLE (upstream ANGLE built weekly by mmozeiko/build-angle, commit b81797b0): OpenGL ES 3.0 on Direct3D 11, for the

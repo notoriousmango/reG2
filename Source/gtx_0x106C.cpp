@@ -13,6 +13,8 @@
 #include "enums.hpp"
 #if defined(GTA2_PORT)
 #include "../port/src/glyphs.hpp"
+#include "../port/src/languages.hpp"
+#include "TextTable.hpp"
 #endif
 
 // Forward declarations: the functions below are in address order
@@ -260,6 +262,13 @@ u16 gtx_0x106C::GetSpaceCharWidth(const u16* font_type) const
         return (*font_type < 201) ? 16 : 32;
     }
 
+#if defined(GTA2_PORT)
+    if (PortLanguages::Korean(gText_0x14))
+    {
+        // The Western space is as wide as an entire syllable in the menu fonts.
+        return (GetLineSpacing(font_type) + 2) / 4;
+    }
+#endif
     // In this case space characters have different widths for different font types below 101
     return mSpriteIndex[mSpriteBase2->mFont + 77 + mFontBase->mBase[*font_type]].mWidth;
 }

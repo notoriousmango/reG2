@@ -435,5 +435,11 @@ TextureCache::~TextureCache()
         mpSharedTexture = NULL;
     }
 
+#if defined(GTA2_PORT)
+    for (const auto& entry : mPortGlyphs)
+    {
+        pgbh_FreeTexture(entry.second);
+    }
+#endif
     FreePals();
 }

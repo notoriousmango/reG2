@@ -4,6 +4,7 @@
 #include <windows.h>
 #if defined(GTA2_PORT)
     #include "../port/net/core/player_limit.hpp"
+    #include <map>
 #endif
 
 struct STexture;
@@ -91,7 +92,8 @@ struct TextureCache
     u16 mPalCount; // 0x15D6
 #if defined(GTA2_PORT)
     RemapTextureSet mPortArrows; // Port: user sprites 0 and 1 at hues of their own (kPortArrowPalette)
-    RemapTextureSet mPortGlyphs; // Port: letters built at run time (port/src/glyphs.hpp)
+    // Only cache the (built letter, palette slot) combinations actually drawn.
+    std::map<std::pair<s32, s32>, STexture*> mPortGlyphs;
 #endif
 
     // 9.6f 0x46BB50

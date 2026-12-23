@@ -70,6 +70,106 @@ s32 Clamp(s32 v, s32 lo, s32 hi)
     return v < lo ? lo : (v > hi ? hi : v);
 }
 
+// Galmuri11 Bold 2.404, SIL OFL 1.1 (resources/glyphs/ko-LICENSE.txt).
+// tools/ko_font.py packs the syllables in Unicode order, two bytes per row, high bit first.
+constexpr s32 kRows = 11;
+constexpr s32 kColumns = 11;
+const u8 kHangul[] = {
+#embed "../resources/glyphs/ko.bin"
+};
+static_assert(sizeof(kHangul) == kHangulCount * kRows * 2, "Incomplete Hangul font");
+
+bool PaintHangul(const View& h, u16 code, Canvas* pOut)
+{
+    // Keep the font's baseline and palette. Sample the inside of H's left stem, away from its crossbar.
+    s32 top = h.mHeight, bottom = -1;
+    for (s32 y = 0; y < h.mHeight; ++y)
+    {
+        for (s32 x = 0; x < h.mWidth; ++x)
+        {
+            if (At(h, x, y))
+            {
+                top = y < top ? y : top;
+                bottom = y;
+                break;
+            }
+        }
+    }
+    if (bottom < top)
+    {
+        return false;
+    }
+    const s32 stemY = top + (bottom - top) / 4;
+    s32 left = 0;
+    while (left < h.mWidth && !At(h, left, stemY))
+    {
+        ++left;
+    }
+    if (left == h.mWidth)
+    {
+        return false;
+    }
+    s32 right = left;
+    while (At(h, right + 1, stemY))
+    {
+        ++right;
+    }
+    // On the small dialogue font the two stems touch through a dark shadow.
+    // Use its upper highlight for the foreground and the shadow for the outline.
+    const bool dialogue = h.mHeight == 25 && h.mWidth == 12;
+    const u8 highlight = At(h, left + 1, top + 1);
+    const bool joined = (right - left + 1) * 2 > h.mWidth;
+    const s32 stemX = joined ? (3 * left + right) / 4 : (left + right) / 2;
+    const u8 ink = dialogue && highlight ? highlight : At(h, stemX, stemY);
+    const u8 edge = dialogue ? At(h, left + 4, stemY) : At(h, left, stemY);
+
+    // Never discard a bitmap row on the small HUD fonts. Larger fonts use nearest-neighbour sampling.
+    const s32 height = h.mHeight <= 22 ? kRows : Clamp(bottom - top + 1, kRows, h.mHeight);
+    const s32 width = Clamp(height, kColumns, 251);
+    const s32 y0 = Clamp((top + bottom + 1 - height) / 2, 0, h.mHeight - height);
+    const s32 pad = height >= 24 ? 2 : 1;
+    const u8* rows = &kHangul[(code - kHangulFirst) * kRows * 2];
+    pOut->mWidth = width + 2 * pad;
+    pOut->mHeight = h.mHeight;
+    pOut->mPixels.assign(pOut->mWidth * h.mHeight, 0);
+    for (s32 y = 0; y < height; ++y)
+    {
+        const s32 row = (2 * y + 1) * kRows / (2 * height);
+        const u16 mask = (rows[row * 2] << 8) | rows[row * 2 + 1];
+        for (s32 x = 0; x < width; ++x)
+        {
+            if (mask & (0x8000 >> ((2 * x + 1) * kColumns / (2 * width))))
+            {
+                const s32 i = (y0 + y) * pOut->mWidth + pad + x;
+                pOut->mPixels[i] = ink;
+                if (h.mHeight >= 25 && edge != ink && y0 + y + 1 < h.mHeight)
+                {
+                    pOut->mPixels[i + pOut->mWidth + 1] = edge;
+                }
+            }
+        }
+    }
+    if (dialogue && edge && edge != ink)
+    {
+        for (s32 i = 0; i < pOut->mWidth * h.mHeight; ++i)
+        {
+            if (pOut->mPixels[i] != ink)
+            {
+                continue;
+            }
+            for (s32 offset : {-1, 1, -pOut->mWidth, pOut->mWidth})
+            {
+                const s32 j = i + offset;
+                if (j >= 0 && j < pOut->mWidth * h.mHeight && !pOut->mPixels[j])
+                {
+                    pOut->mPixels[j] = edge;
+                }
+            }
+        }
+    }
+    return true;
+}
+
 // The font's look, by where a pixel lies in a stroke: H's stems, edges and shadows, E's and T's arms.
 struct Painter
 {
@@ -274,6 +374,11 @@ bool IsBigFont(GetGlyphFn getGlyph, void* pContext, const Masks& masks)
 
 bool Paint(GetGlyphFn getGlyph, void* pContext, u16 letter, Canvas* pOut)
 {
+    if (IsHangul(letter))
+    {
+        View h;
+        return getGlyph(pContext, 'H', &h) && h.mpPixels && h.mHeight >= kRows && PaintHangul(h, letter, pOut);
+    }
     const Masks& masks = LoadMasks();
     const auto found = masks.mLetters.find(letter);
     Painter p;

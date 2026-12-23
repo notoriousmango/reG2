@@ -33,11 +33,47 @@ the x64 package.
 
 ## macOS
 
-Not tested yet. `packaging/deps.sh macos` builds the libraries (SDL3, OpenAL Soft, libarchive, unshield)
+The Korean fork has been tested locally on Apple Silicon. `packaging/deps.sh macos` builds the libraries (SDL3, OpenAL Soft, libarchive, unshield)
 for arm64 and x86_64 in one go, `packaging/build.sh macos` the universal app, `packaging/macos_app.sh` the .zip
 (the `macos` job of `.github/workflows/port.yml`, on an Intel runner). `lipo` checks that every library and the
 executable hold both architectures. The OpenGL declarations come from `renderer/khronos`, the
 Khronos headers, which macOS lacks.
+
+To build the universal package from the repository root, use a recent Clang with `#embed` support, CMake and Ninja.
+The dependencies and build products go in a new temporary directory.
+
+```sh
+export MACOSX_DEPLOYMENT_TARGET=11.0
+work=$(mktemp -d)
+P=port/packaging
+sh "$P/fetch.sh" "$work/dl" SDL3-3.4.18.tar.gz openal-soft-1.25.2.tar.gz unshield-1.6.2.tar.gz \
+    libarchive-3.8.11.tar.xz zlib-1.3.2.tar.gz xz-5.8.4.tar.gz
+sh "$P/deps.sh" macos "$work/dl" "$work/deps" "$work/build-deps"
+GTA2_VERSION=0.10.1-ko sh "$P/build.sh" macos "$work/deps" "$work/build"
+sh "$P/macos_app.sh" "$work/build" "$work/deps" "$work/out"
+echo "$work/out/reG2-macos-universal.zip"
+```
+
+## Korean localization
+
+`ko.txt` overlays the English game text. The original credits remain intact.
+`ko_ui.txt` supplies menu labels, descriptions and key names. Preserve the initial speaker
+markers, paired `#` colour switches and the order of format arguments when editing.
+With a Korean build you can test edits by putting the files in `translations/` under the
+game data folder. Remove those local overrides to use the embedded translations again.
+
+The 11,172 precomposed Hangul syllables keep their Unicode values. The font masks come from
+[Galmuri11 Bold 2.404](https://github.com/quiple/galmuri/tree/71e1cacf1437a11220307120e63e30bc275312d4)
+by Lee Minseo, under the [SIL Open Font License 1.1](resources/glyphs/ko-LICENSE.txt).
+To regenerate `ko.bin`, run `python3 port/tools/ko_font.py /path/to/Galmuri11-Bold.bdf`.
+The same bitmap is used across platforms and requires no system font.
+
+Run these checks from the repository root without any game files.
+
+```sh
+python3 port/tools/ui_translations.py check
+python3 -B port/tools/check_korean.py
+```
 
 ## Android
 
@@ -64,7 +100,7 @@ GTA2_DIR=~/games/gta2 ./build_linux/reg2
 
 Settings live in `gta2_registry.ini` (the registry keys of the Windows game). When its `language` is unset or
 has no `data/<code>.gxt`, the start picks the first of the system's preferred languages that the game has, else
-English, else any language there. Its value may also be `pl`, `pt_BR`, `pt_PT`, `nl`, `ru`, `uk` or `tr`: the
+English, else any language there. Its value may also be `pl`, `pt_BR`, `pt_PT`, `nl`, `ru`, `uk`, `tr` or `ko`. These are the
 port's translations (`resources/translations/<code>.txt`, or `translations/<code>.txt` in the game folder, read first)
 over the English text, with the letters the fonts lack built from their own glyphs (`src/glyph_compose.cpp`), or for
 the big message font painted in its colours from shape masks (`src/glyph_paint.cpp`). Alt+Enter switches

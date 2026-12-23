@@ -11,12 +11,13 @@ check: every <code>_ui.txt formats the English text's arguments and fits the buf
 """
 import argparse
 import os
+from pathlib import Path
 import re
 import sys
 
 PORT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 OUT = os.path.join(PORT, 'resources', 'translations')
-CODES = ['pl', 'pt_BR', 'pt_PT', 'nl', 'ru', 'uk', 'tr']
+CODES = ['pl', 'pt_BR', 'pt_PT', 'nl', 'ru', 'uk', 'tr', 'ko']
 
 # GTA2 Manager's key names (bob_?.gxt) by DirectInput code.
 BOB_DIK = {
@@ -87,14 +88,14 @@ def c_strings(src, start):
 
 def port_keys():
     """{r2 key: English} from settings.cpp's kTranslations and touch_controls.cpp's kLabelKeys."""
-    src = open(os.path.join(PORT, 'src', 'settings.cpp'), encoding='utf-8').read()
+    src = Path(PORT, 'src', 'settings.cpp').read_text(encoding='utf-8')
     head = 'const Translation kTranslations[] = {'
     keys = {}
     for e in c_strings(src, src.index(head) + len(head)):
         m = re.match(r'\{L"((?:[^"\\]|\\.)*)",\s*(?:NULL|"[^"]*"),\s*"(r2_\d+)"', e)
         if m:
             keys[m.group(2)] = m.group(1).replace('\\"', '"')
-    touch = open(os.path.join(PORT, 'src', 'touch_controls.cpp'), encoding='utf-8').read()
+    touch = Path(PORT, 'src', 'touch_controls.cpp').read_text(encoding='utf-8')
     labels = re.search(r'kLabels\[5\]\[kNumLabels\] = \{\s*\{([^}]*)\}', touch).group(1)
     english = re.findall(r'"((?:[^"\\]|\\.)*)"', labels)
     tkeys = re.search(r'kLabelKeys\[kNumLabels\] = \{([^}]*)\}', touch).group(1)
@@ -163,7 +164,7 @@ TOUCH_LIMIT = 31  # touch_controls.cpp MakeLabels texts[32]
 
 def check(args):
     keys = port_keys()
-    touch = open(os.path.join(PORT, 'src', 'touch_controls.cpp'), encoding='utf-8').read()
+    touch = Path(PORT, 'src', 'touch_controls.cpp').read_text(encoding='utf-8')
     touch_keys = set(re.findall(r'"(r2_\d+)"', re.search(r'kLabelKeys\[kNumLabels\] = \{([^}]*)\}', touch).group(1)))
     by_english = {v: k for k, v in keys.items()}
     names = [v for v in keys.values() if len(v) <= 20 and '%' not in v]

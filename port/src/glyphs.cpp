@@ -5,8 +5,6 @@
 #include "glyph_compose.hpp"
 #include "glyph_paint.hpp"
 #include "gtx_0x106C.hpp"
-#include "crt_stubs.hpp"
-#include "memory.hpp"
 #include <deque>
 #include <map>
 #include <memory>
@@ -31,7 +29,7 @@ struct Style
     std::vector<std::unique_ptr<u8[]>> mPages; // 256 x 256, letters on shelves
     s32 mX = 256, mY = 0, mShelf = 0;
     std::deque<Built> mBuilt; // stable: Find hands out pointers into it
-    std::vector<s32> mIndex; // font * kLetterCount + letter: into mBuilt, -1 if it cannot be built, -2 if not tried
+    std::map<std::pair<u16, u16>, s32> mIndex; // (font, glyph) into mBuilt, -1 if it cannot be built
 };
 
 std::map<const gtx_0x106C*, std::unique_ptr<Style>> sStyles;
@@ -65,7 +63,7 @@ bool GetGlyph(void* pContext, u16 code, PortGlyphCompose::View* pOut)
 
 s32 LetterIndex(u16 glyph_code)
 {
-    // By code point: the built letters are all below U+0500.
+    // Latin and Cyrillic letters are stored as kFirst + code point.
     static const std::vector<s16> sIndex = []()
     {
         std::vector<s16> index(0x500, -1);
@@ -100,8 +98,7 @@ u8* Place(Style& style, s32 w, s32 h)
 
 const Built* FindBuilt(const gtx_0x106C* pStyle, u16 font_type, u16 glyph_code, s32* pIndex)
 {
-    const s32 letter = LetterIndex(glyph_code);
-    if (letter < 0 || !pStyle || !pStyle->mFontBase || font_type >= pStyle->mFontBase->mFontCount)
+    if (!IsGlyph(glyph_code) || !pStyle || !pStyle->mFontBase || font_type >= pStyle->mFontBase->mFontCount)
     {
         return NULL;
     }
@@ -109,17 +106,16 @@ const Built* FindBuilt(const gtx_0x106C* pStyle, u16 font_type, u16 glyph_code, 
     if (!pEntry)
     {
         pEntry.reset(new Style());
-        pEntry->mIndex.assign(static_cast<size_t>(pStyle->mFontBase->mFontCount) * PortGlyphCompose::kLetterCount, -2);
     }
     Style& style = *pEntry;
-    s32& index = style.mIndex[font_type * PortGlyphCompose::kLetterCount + letter];
-    if (index == -2)
+    const auto entry = style.mIndex.try_emplace(std::make_pair(font_type, glyph_code), -1);
+    s32& index = entry.first->second;
+    if (entry.second)
     {
-        index = -1;
         FontContext context = {pStyle, font_type, FontCount(pStyle, font_type)};
         PortGlyphCompose::View base;
         PortGlyphCompose::Canvas c;
-        const u16 code = PortGlyphCompose::kLetters[letter];
+        const u16 code = glyph_code < kFirst ? glyph_code : glyph_code - kFirst;
         if (GetGlyph(&context, 'A', &base) &&
             (PortGlyphPaint::Paint(GetGlyph, &context, code, &c) || PortGlyphCompose::Compose(GetGlyph, &context, code, &c)) &&
             c.mWidth <= 255 && c.mHeight <= 255)
@@ -142,17 +138,21 @@ const Built* FindBuilt(const gtx_0x106C* pStyle, u16 font_type, u16 glyph_code, 
 
 u16 FromUnicode(u32 code_point)
 {
+    if (PortGlyphPaint::IsHangul(code_point))
+    {
+        return static_cast<u16>(code_point);
+    }
     return code_point < 0x500 && LetterIndex(static_cast<u16>(kFirst + code_point)) >= 0 ? static_cast<u16>(kFirst + code_point) : 0;
 }
 
 bool IsGlyph(u16 glyph_code)
 {
-    return LetterIndex(glyph_code) >= 0;
+    return PortGlyphPaint::IsHangul(glyph_code) || LetterIndex(glyph_code) >= 0;
 }
 
 u16 ToUpper(u16 glyph_code)
 {
-    if (!IsGlyph(glyph_code))
+    if (glyph_code < kFirst || !IsGlyph(glyph_code))
     {
         return glyph_code;
     }
@@ -204,36 +204,17 @@ STexture* GetTexture(TextureCache* pCache, u16 font_type, u16 glyph_code, s32 pa
     {
         return NULL;
     }
-    // The cache's set holds the textures of the style's letters 0 to n - 1 in the base and font remap palettes; it
-    // grows to the letter's.
-    RemapTextureSet& set = pCache->mPortGlyphs;
-    const s32 perLetter = 1 + gGtx_0x106C->GetPaletteBaseOfType(palette_types_enum::font_remaps_8);
-    const s32 have = set.mpTextures ? set.mTextureCount / perLetter : 0;
-    if (index >= have)
+    // Thousands of syllables times all the remaps can overflow a RemapTextureSet's 16-bit count.
+    const bool mapped = palette_type == palette_types_enum::font_remaps_8 && remap >= 0 &&
+                        remap < gGtx_0x106C->GetPaletteBaseOfType(palette_types_enum::font_remaps_8);
+    STexture*& pTexture = pCache->mPortGlyphs[{index, mapped ? remap : -1}];
+    if (!pTexture)
     {
-        const Style& style = *sStyles[gGtx_0x106C];
-        STexture** ppTextures = static_cast<STexture**>(Memory::Checked_malloc(sizeof(STexture*) * (index + 1) * perLetter));
-        for (s32 i = 0; i < have * perLetter; i++)
-        {
-            ppTextures[i] = set.mpTextures[i];
-        }
-        for (s32 i = have; i <= index; i++)
-        {
-            const sprite_index& sprite = style.mBuilt[i].mSprite;
-            ppTextures[i * perLetter] = pgbh_RegisterTexture(sprite.mWidth, sprite.mHeight, sprite.mpData, style.mBuilt[i].mBasePalette, 0);
-            for (s32 r = 1; r < perLetter; r++)
-            {
-                const u16 palette = gGtx_0x106C->get_phys_pal(gGtx_0x106C->GetTruePalette(palette_types_enum::font_remaps_8, r - 1));
-                ppTextures[i * perLetter + r] = pgbh_RegisterTexture(sprite.mWidth, sprite.mHeight, sprite.mpData, palette, 1);
-            }
-        }
-        crt::free(set.mpTextures);
-        set.mpTextures = ppTextures;
-        set.mTextureCount = static_cast<u16>((index + 1) * perLetter);
-        set.mRemapsPerSprite = static_cast<u16>(perLetter);
-        set.mbDoFree = true;
+        const sprite_index& sprite = pBuilt->mSprite;
+        const s16 palette = mapped ? gGtx_0x106C->get_phys_pal(gGtx_0x106C->GetTruePalette(palette_types_enum::font_remaps_8, remap))
+                                   : pBuilt->mBasePalette;
+        pTexture = pgbh_RegisterTexture(sprite.mWidth, sprite.mHeight, sprite.mpData, palette, mapped ? 1 : 0);
     }
-    const s32 slot = palette_type == palette_types_enum::font_remaps_8 && remap >= 0 && remap + 1 < perLetter ? remap + 1 : 0;
-    return set.mpTextures[index * perLetter + slot];
+    return pTexture;
 }
 } // namespace PortGlyphs

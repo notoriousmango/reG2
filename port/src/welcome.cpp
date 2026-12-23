@@ -1,6 +1,8 @@
 #include "welcome.hpp"
 #include "Draw.hpp"
 #include "Frontend.hpp"
+#include "TextTable.hpp"
+#include "languages.hpp"
 #include "Function.hpp"
 #include "SoundObject.hpp"
 #include "gbh_graphics.hpp"
@@ -267,6 +269,8 @@ void DrawTexts()
 
     // Each style's name, underlined when selected, then what it is; each within its half.
     const f32 half = box * 0.45f;
+    // Hangul uses 11 rows in the small font, compared to 7 for Latin capitals.
+    const f32 descriptionScale = PortLanguages::Korean(gText_0x14) ? Scale() : scale;
     const PortSettings::Style styles[2] = {PortSettings::kClassicStyle, PortSettings::kEnhancedStyle};
     const wchar_t* const kLines[2][4] = {
         {L"THE GAME AS IT WAS IN 1999", NULL, NULL, NULL},
@@ -285,7 +289,7 @@ void DrawTexts()
         }
         for (s32 line = 0; line < 4 && kLines[i][line]; line++)
         {
-            Text(Translate(kLines[i][line]), x, 337 + line * 15 * Scale(), gFrontendFont7, scale, align, half);
+            Text(Translate(kLines[i][line]), x, 337 + line * 15 * Scale(), gFrontendFont7, descriptionScale, align, half);
         }
     }
 

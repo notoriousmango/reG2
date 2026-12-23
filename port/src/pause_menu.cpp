@@ -844,7 +844,8 @@ static void DrawMapPage(f32 scale, const f32* pPage)
     {
         PortMinimap::DrawLegendIcon(i, keyLeft + iconColumn / 2, keyTop + i * row + row / 2, scale * 1.25f);
     }
-    UseFrontendStyle(false);
+    // Drawing may register a translated glyph for the first time, even after preload.
+    UseFrontendStyle(true);
     PortMenu::ScreenText(L"MAP", keyLeft, columnTop, scale, false);
     for (s32 i = 0; i < rows; i++)
     {
@@ -910,7 +911,7 @@ void Draw()
     f32 briefRight;
     f32 briefTop;
     BriefPlace(&briefRight, &briefTop);
-    UseFrontendStyle(false);
+    UseFrontendStyle(true);
     const PortMenu::Result result = PortMenu::HandleMouse(scale, left, menuTop);
     if (Closes(result))
     {

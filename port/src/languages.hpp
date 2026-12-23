@@ -45,4 +45,6 @@ u32 Generation();
 bool Translated(const TextTable* pTable);
 // And it is Turkish: i's capital is İ.
 bool Turkish(const TextTable* pTable);
+// Korean uses narrower word spaces and taller small glyphs.
+bool Korean(const TextTable* pTable);
 } // namespace PortLanguages

@@ -1,6 +1,6 @@
 // The letters of the port's languages the styles' fonts lack (PortGlyphPaint, PortGlyphCompose), each built at its
 // first use.
-// In text they have glyph codes of their own: 0xE000 plus the letter's code point, in Unicode's private use area.
+// Hangul syllables keep their Unicode code points. Other built letters use 0xE000 plus the code point.
 #pragma once
 
 #include "types.hpp"

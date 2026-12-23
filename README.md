@@ -7,6 +7,17 @@
 
 # reG2
 
+## 한국어판
+
+이 브랜치는 reG2 0.10.1에 한국어 자막과 메뉴를 추가한 비공식 포크입니다.
+아래 다운로드 링크는 원 프로젝트의 배포판으로 연결됩니다. 한국어판은 이 브랜치의 소스를 빌드해 사용하세요.
+
+- PC판 GTA2의 영어 데이터(`data/e.gxt`)가 필요합니다. 게임 파일은 포함하지 않습니다.
+- 한국어가 자동으로 선택되지 않으면 **OPTIONS → GAME → LANGUAGE → 한국어**를 선택하세요.
+- [임무와 게임 문구](port/resources/translations/ko.txt)와 [메뉴 및 키 이름](port/resources/translations/ko_ui.txt)을 번역했습니다.
+  제작진 명단은 원문으로 표시됩니다. 음성과 영상은 원본을 사용합니다.
+- [한글 표시 방식과 번역 검사](port/README.md#korean-localization) · [macOS 빌드](port/README.md#macos)
+
 **reG2 is the definitive edition of GTA2 (Grand Theft Auto 2)**: the original 1999 game, rebuilt from its
 decompiled source, running natively on Windows, Linux, macOS, Android, the Nintendo 3DS and
 [in your browser](https://reg2-project.github.io/reG2/).
@@ -141,7 +152,7 @@ them, and the streets you have yet to visit stay dark. Zoom in, look around and 
 ![The map of Residential, partly explored](docs/images/pc_city_map.png)
 
 **More languages.** On top of GTA2's English, French, German, Italian, Spanish and Japanese, reG2 is translated
-into Polish, Portuguese (Brazil and Portugal), Dutch, Russian, Ukrainian and Turkish.
+into Polish, Portuguese (Brazil and Portugal), Dutch, Russian, Ukrainian, Turkish and Korean.
 
 **And also** 3D sound, camera zoom, HUD scale, a frame rate counter. The new menus follow the game's language, as far as your
 copy of the game has it.

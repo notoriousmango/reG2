@@ -31,6 +31,7 @@ val copySdl by tasks.registering(Copy::class) {
 val generatedAssets = layout.buildDirectory.dir("generated/reg2/assets")
 val copyLicenses by tasks.registering(Copy::class) {
     from("$deps/${abis[0]}/licenses")
+    from("../../resources/glyphs/ko-LICENSE.txt")
     into(generatedAssets.map { it.dir("licenses") })
 }
 
